@@ -49,18 +49,8 @@ let friends = JSON.parse(localStorage.getItem("friendList")) || [
 "jeisenn63","Karnoefriis","Kiki998107","Kirit6","Kirito1Rank",
 "LuciusAskeladd","P4rtypl4yer","Steffen279046"
 ];
-document.getElementById("searchInput").addEventListener("input", function () {
-  const keyword = this.value.toLowerCase();
-
-  document.querySelectorAll("tbody tr").forEach(row => {
-    const name = row.dataset.name.toLowerCase();
-
-    if (name.includes(keyword)) {
-      row.style.display = "";
-    } else {
-      row.style.display = "none";
-    }
-  });
+document.getElementById("searchInput").addEventListener("input", () => {
+  applySearchFilter();
 });
 
 // --- 保存データ ---
@@ -82,6 +72,7 @@ const tableBody = document.querySelector("#friendTable tbody");
 
 friends.forEach(name => {
   const row = document.createElement("tr");
+  row.dataset.name = name;
 
   row.innerHTML = `
     <td>
@@ -140,62 +131,47 @@ friends.forEach(name => {
   giftSelect.value = data[name].gift;
   countCell.textContent = data[name].inactiveCount;
 
+  updateRow();
 
-  function updateLogic() {
-    const update = updateSelect.value;
-    const gift = giftSelect.value;
 
-    let count = data[name].inactiveCount || 0;
-    let result = "";
+  function updateRow() {
 
-    // クラス初期化（重要）
+    const name = row.dataset.name;
+
+   const giftStreak = data[name].giftStreak || 0;
+   const inactive = data[name].inactiveCount || 0;
+
+    let text = "";
+
     row.classList.remove("delete", "warning");
 
-    // ===== 削除条件 =====
-    if (update === "×" && gift === "なし") {
-        result = "削除候補";
-
-      if (count >= 3) {
-        result = "削除";
-        row.classList.add("delete");
-      } else {
-        result = "警告(" + count + ")";
-        row.classList.add("warning");
-      }
-
-    } else if (gift === "今日" || gift === "昨日") {
-
-      count = 0;
-      result = "対象外";
-
-    } else if (gift === "2日以上前") {
-
-      count = 0;
-      result = "ギフトを開けてね";
-
-    } else {
-
-      result = "";
+    if (inactive >= 3) {
+      text = "削除";
+      row.classList.add("delete");
+    }
+    else if (inactive > 0) {
+      text = "放置(" + inactive + ")";
+      row.classList.add("warning");
+    }
+    else if (giftStreak > 0) {
+      text = "未開封(" + giftStreak + ")";
+    }
+    else {
+      text = "対象外";
     }
 
-    countCell.textContent = count;
-    resultCell.textContent = result;
-
-    data[name] = { count, update, gift };
-    localStorage.setItem("pokeData", JSON.stringify(data));
-    // 現在のソート状態を維持
-    const currentSort = document.getElementById("sortSelect").value;
-    sortTable(currentSort);
-
+    countCell.textContent = inactive;
+    resultCell.textContent = text;
   }
+
 
   
 
-  updateSelect.addEventListener("change", updateLogic);
-  giftSelect.addEventListener("change", updateLogic);
+  updateSelect.addEventListener("change", updateRow);
+  giftSelect.addEventListener("change", updateRow);
 
   tableBody.appendChild(row);
-  updateLogic();
+  updateRow();
 });
 
 
@@ -212,8 +188,8 @@ function sortTable(type) {
 
   rows.sort((a, b) => {
 
-    const nameA = a.cells[0].textContent;
-    const nameB = b.cells[0].textContent;
+    const nameA = a.dataset.name;
+    const nameB = b.dataset.name;
 
     const updateA = a.querySelector(".update").value;
     const updateB = b.querySelector(".update").value;
@@ -247,21 +223,38 @@ function sortTable(type) {
 
     if (type === "gift") {
 
-        const nameA = a.cells[0].textContent;
-        const nameB = b.cells[0].textContent;
+    const nameA = a.dataset.name;
+    const nameB = b.dataset.name;
 
-        const giftA = data[nameA]?.giftStreak || 0;
-        const giftB = data[nameB]?.giftStreak || 0;
+    const giftA = data[nameA]?.giftStreak || 0;
+    const giftB = data[nameB]?.giftStreak || 0;
 
-        // 多い順（長期放置を上へ）
-        return giftB - giftA;
+    return giftB - giftA;
     }
 
   });
 
   // 並び直し
   rows.forEach(row => tableBody.appendChild(row));
+  applySearchFilter();
+
 }
+function applySearchFilter() {
+  const keyword = document.getElementById("searchInput").value.toLowerCase();
+
+  document.querySelectorAll("tbody tr").forEach(row => {
+
+    const rawName = row.dataset.name || "";   // ✅ 安全
+    const name = rawName.toLowerCase();
+
+    if (!keyword || name.includes(keyword)) {
+      row.style.display = "";
+    } else {
+      row.style.display = "none";
+    }
+  });
+}
+
 document.getElementById("sortSelect").addEventListener("change", (e) => {
   sortTable(e.target.value);
 });
@@ -282,16 +275,7 @@ document.getElementById("addFriendBtn").addEventListener("click", () => {
   // 配列に追加
   friends.push(name);
 
-  // データ初期化
-  data[name] = {
-    inactiveCount: 0,
-    giftStreak: 0,
-    update: "",
-    gift: ""
-  };
 
-  // 保存
-  localStorage.setItem("pokeData", JSON.stringify(data));
   localStorage.setItem("friendList", JSON.stringify(friends));
 
   // 画面再読み込み
@@ -309,7 +293,7 @@ document.getElementById("saveBtn").addEventListener("click", () => {
 
     const update = row.querySelector(".update").value;
     const gift = row.querySelector(".gift").value;
-    const name = row.cells[0].childNodes[0].textContent.trim();
+    const name = row.dataset.name;
 
     let inactiveCount = data[name].inactiveCount || 0;
     let giftStreak = data[name].giftStreak || 0;
